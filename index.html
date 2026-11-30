@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unassigned SKU Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f6f7f9; color: #1a1a1a; }
+  h2 { margin-top: 0; }
+  .kpis { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .kpi { background: #fff; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .kpi b { display: block; font-size: 28px; }
+  .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .wrap { overflow-x: auto; max-height: 60vh; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #fafafa; cursor: pointer; }
+  input, select { padding: 6px 10px; margin: 0 8px 8px 0; }
+  #error { display: none; background: #fde8e8; color: #9b1c1c; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+  <h2>Unassigned SKU</h2>
+  <div id="error"></div>
+
+  <div class="kpis">
+    <div class="kpi">Total rows<b id="total">–</b></div>
+    <div class="kpi">Last updated<b id="updated" style="font-size:16px">–</b></div>
+  </div>
+
+  <div class="card">
+    Group by: <select id="groupBy"></select>
+    <canvas id="chart" height="90"></canvas>
+  </div>
+
+  <div class="card">
+    <input id="search" placeholder="Search...">
+    <span id="shown"></span>
+    <div class="wrap"><table id="tbl"></table></div>
+  </div>
+
+<script>
+let rows = [], cols = [], sortCol = null, asc = true, chart;
+
+fetch('data.json?t=' + Date.now())
+  .then(r => { if (!r.ok) throw new Error('data.json not found (HTTP ' + r.status + ')'); return r.json(); })
+  .then(d => {
+    rows = d.rows || [];
+    cols = rows.length ? Object.keys(rows[0]) : [];
+    document.getElementById('total').textContent = (d.count || rows.length).toLocaleString();
+    document.getElementById('updated').textContent = new Date(d.updatedAt).toLocaleString();
+    const gb = document.getElementById('groupBy');
+    gb.innerHTML = cols.map(c => `<option>${c}</option>`).join('');
+    gb.onchange = drawChart;
+    document.getElementById('search').oninput = drawTable;
+    drawChart();
+    drawTable();
+  })
+  .catch(e => {
+    const el = document.getElementById('error');
+    el.style.display = 'block';
+    el.textContent = 'Could not load data: ' + e.message + '. Run syncToGitHub in Apps Script, then refresh.';
+  });
+
+function drawChart() {
+  const col = document.getElementById('groupBy').value, counts = {};
+  rows.forEach(r => { const k = r[col] ?? '(blank)'; counts[k] = (counts[k] || 0) + 1; });
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('chart'), {
+    type: 'bar',
+    data: {
+      labels: top.map(t => t[0]),
+      datasets: [{ label: 'Count', data: top.map(t => t[1]), backgroundColor: '#4f6bed' }]
+    },
+    options: { plugins: { legend: { display: false } } }
+  });
+}
+
+function drawTable() {
+  const q = document.getElementById('search').value.toLowerCase();
+  let view = rows.filter(r => !q || Object.values(r).join(' ').toLowerCase().includes(q));
+  if (sortCol) view.sort((a, b) => (a[sortCol] > b[sortCol] ? 1 : -1) * (asc ? 1 : -1));
+  document.getElementById('shown').textContent = view.length.toLocaleString() + ' rows';
+  const esc = v => String(v ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  document.getElementById('tbl').innerHTML =
+    '<tr>' + cols.map(c => `<th onclick="sortBy('${c}')">${esc(c)}</th>`).join('') + '</tr>' +
+    view.slice(0, 1000).map(r => '<tr>' + cols.map(c => `<td>${esc(r[c])}</td>`).join('') + '</tr>').join('');
+}
+
+function sortBy(c) { asc = sortCol === c ? !asc : true; sortCol = c; drawTable(); }
+</script>
+</body>
+</html>
