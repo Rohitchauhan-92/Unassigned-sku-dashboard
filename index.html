@@ -2,10 +2,15 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=YOUR_URL">
 <title>Unassigned SKU Lookup</title>
+<script>
+  var DASHBOARD_URL = 'YOUR_URL';
+  window.location.replace(DASHBOARD_URL);
+</script>
 </head>
-<body>
-<p>Opening dashboard… <a href="YOUR_URL">Click here</a> if it doesn't open.</p>
+<body style="font-family:system-ui,sans-serif;padding:40px;text-align:center">
+  <p>Opening Unassigned SKU dashboard…</p>
+  <p><a id="link" href="#">Click here if it doesn't open</a></p>
+  <script>document.getElementById('link').href = DASHBOARD_URL;</script>
 </body>
 </html>
