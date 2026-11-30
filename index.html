@@ -3,93 +3,166 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unassigned SKU Dashboard</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<title>Unassigned SKU Lookup</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f6f7f9; color: #1a1a1a; }
-  h2 { margin-top: 0; }
-  .kpis { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-  .kpi { background: #fff; border-radius: 8px; padding: 12px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-  .kpi b { display: block; font-size: 28px; }
-  .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-  .wrap { overflow-x: auto; max-height: 60vh; }
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1a1a1a; --muted:#6b7280; --line:#eceef1; --accent:#4f6bed; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 20px 16px; background: var(--bg); color: var(--text); }
+  .container { max-width: 1300px; margin: 0 auto; }
+  h2 { margin: 0 0 16px; }
+  .card { background: var(--card); border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .search { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .search label { font-weight: 600; }
+  .search input { flex: 1; min-width: 240px; padding: 10px 12px; font-size: 15px; border: 1px solid #d1d5db; border-radius: 8px; }
+  button { padding: 10px 18px; font-size: 15px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: #e5e7eb; color: var(--text); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .kpis { display: flex; gap: 12px; flex-wrap: wrap; }
+  .kpi { flex: 1; min-width: 150px; }
+  .kpi span { color: var(--muted); font-size: 13px; }
+  .kpi b { display: block; font-size: 26px; margin-top: 4px; }
+  .msg { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: none; }
+  .msg.error { background: #fde8e8; color: #9b1c1c; display: block; }
+  .msg.info { background: #e8effd; color: #1e3a8a; display: block; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .toolbar input { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; min-width: 200px; }
+  .toolbar .count { color: var(--muted); font-size: 13px; margin-left: auto; }
+  .wrap { overflow-x: auto; max-height: 65vh; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  th, td { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; white-space: nowrap; }
-  th { position: sticky; top: 0; background: #fafafa; cursor: pointer; }
-  input, select { padding: 6px 10px; margin: 0 8px 8px 0; }
-  #error { display: none; background: #fde8e8; color: #9b1c1c; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #fafafa; cursor: pointer; user-select: none; color: #374151; }
+  tr:hover td { background: #f9fafb; }
+  #results { display: none; }
 </style>
 </head>
 <body>
-  <h2>Unassigned SKU</h2>
-  <div id="error"></div>
-
-  <div class="kpis">
-    <div class="kpi">Total rows<b id="total">–</b></div>
-    <div class="kpi">Last updated<b id="updated" style="font-size:16px">–</b></div>
-  </div>
+<div class="container">
+  <h2>Unassigned SKU Lookup</h2>
 
   <div class="card">
-    Group by: <select id="groupBy"></select>
-    <canvas id="chart" height="90"></canvas>
+    <div class="search">
+      <label for="email">User Email ID</label>
+      <input id="email" type="email" placeholder="e.g. tejas.kumar@spyne.co.in" autocomplete="off">
+      <button id="go">Search</button>
+    </div>
   </div>
 
-  <div class="card">
-    <input id="search" placeholder="Search...">
-    <span id="shown"></span>
-    <div class="wrap"><table id="tbl"></table></div>
+  <div id="msg" class="msg"></div>
+
+  <div id="results">
+    <div class="kpis">
+      <div class="card kpi"><span>Total SKUs</span><b id="kTotal">–</b></div>
+      <div class="card kpi"><span>Enterprises</span><b id="kEnt">–</b></div>
+      <div class="card kpi"><span>User</span><b id="kUser" style="font-size:18px">–</b></div>
+      <div class="card kpi"><span>Fetched at</span><b id="kTime" style="font-size:16px">–</b></div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input id="filter" placeholder="Filter results (SKU, enterprise…)">
+        <button class="secondary" id="csv">Download CSV</button>
+        <span class="count" id="shown"></span>
+      </div>
+      <div class="wrap"><table id="tbl"></table></div>
+    </div>
   </div>
+</div>
 
 <script>
-let rows = [], cols = [], sortCol = null, asc = true, chart;
+const API_URL = 'https://script.google.com/macros/s/AKfycbysF2h3DYE31o8saUSNJvT-Mav8mIncxUQwXOXqxmAPcPu4n0NDBP2ACB-C4RBN92oOsw/exec';
 
-fetch('data.json?t=' + Date.now())
-  .then(r => { if (!r.ok) throw new Error('data.json not found (HTTP ' + r.status + ')'); return r.json(); })
-  .then(d => {
+let rows = [], cols = [], sortCol = null, asc = true, currentEmail = '';
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const label = c => c.replace(/^\w+\./, '');   // "e.sku_id" -> "sku_id"
+
+function showMsg(text, type) { const m = $('msg'); m.className = 'msg ' + type; m.textContent = text; }
+function hideMsg() { $('msg').className = 'msg'; }
+
+function fmt(v) {
+  // Show ISO dates like "2026-11-30T20:56:47Z" as "30 Nov 2026, 20:56"
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) {
+    const d = new Date(v.replace('Z', ''));
+    if (!isNaN(d)) return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  return v;
+}
+
+async function search() {
+  const email = $('email').value.trim().toLowerCase();
+  if (!email) { showMsg('Please enter an email ID.', 'error'); return; }
+
+  $('go').disabled = true; $('go').textContent = 'Searching…';
+  showMsg('Fetching data from Metabase for ' + email + ' …', 'info');
+  $('results').style.display = 'none';
+
+  try {
+    const res = await fetch(API_URL + '?email=' + encodeURIComponent(email));
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error);
+
     rows = d.rows || [];
     cols = rows.length ? Object.keys(rows[0]) : [];
-    document.getElementById('total').textContent = (d.count || rows.length).toLocaleString();
-    document.getElementById('updated').textContent = new Date(d.updatedAt).toLocaleString();
-    const gb = document.getElementById('groupBy');
-    gb.innerHTML = cols.map(c => `<option>${c}</option>`).join('');
-    gb.onchange = drawChart;
-    document.getElementById('search').oninput = drawTable;
-    drawChart();
-    drawTable();
-  })
-  .catch(e => {
-    const el = document.getElementById('error');
-    el.style.display = 'block';
-    el.textContent = 'Could not load data: ' + e.message + '. Run syncToGitHub in Apps Script, then refresh.';
-  });
+    currentEmail = d.email;
+    sortCol = null; $('filter').value = '';
 
-function drawChart() {
-  const col = document.getElementById('groupBy').value, counts = {};
-  rows.forEach(r => { const k = r[col] ?? '(blank)'; counts[k] = (counts[k] || 0) + 1; });
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15);
-  if (chart) chart.destroy();
-  chart = new Chart(document.getElementById('chart'), {
-    type: 'bar',
-    data: {
-      labels: top.map(t => t[0]),
-      datasets: [{ label: 'Count', data: top.map(t => t[1]), backgroundColor: '#4f6bed' }]
-    },
-    options: { plugins: { legend: { display: false } } }
-  });
+    if (!rows.length) { showMsg('No SKUs found for ' + email + '.', 'info'); return; }
+    hideMsg();
+
+    const entCol = cols.find(c => /enterprise_name/i.test(c));
+    const userCol = cols.find(c => /user_name/i.test(c));
+    $('kTotal').textContent = rows.length.toLocaleString();
+    $('kEnt').textContent = entCol ? new Set(rows.map(r => r[entCol])).size : '–';
+    $('kUser').textContent = userCol ? rows[0][userCol] : email;
+    $('kTime').textContent = new Date(d.fetchedAt).toLocaleString('en-IN');
+
+    $('results').style.display = 'block';
+    drawTable();
+    history.replaceState(null, '', '?email=' + encodeURIComponent(email));
+  } catch (e) {
+    showMsg('Error: ' + e.message, 'error');
+  } finally {
+    $('go').disabled = false; $('go').textContent = 'Search';
+  }
+}
+
+function filtered() {
+  const q = $('filter').value.toLowerCase();
+  let view = rows.filter(r => !q || Object.values(r).join(' ').toLowerCase().includes(q));
+  if (sortCol) view.sort((a, b) => (a[sortCol] > b[sortCol] ? 1 : a[sortCol] < b[sortCol] ? -1 : 0) * (asc ? 1 : -1));
+  return view;
 }
 
 function drawTable() {
-  const q = document.getElementById('search').value.toLowerCase();
-  let view = rows.filter(r => !q || Object.values(r).join(' ').toLowerCase().includes(q));
-  if (sortCol) view.sort((a, b) => (a[sortCol] > b[sortCol] ? 1 : -1) * (asc ? 1 : -1));
-  document.getElementById('shown').textContent = view.length.toLocaleString() + ' rows';
-  const esc = v => String(v ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-  document.getElementById('tbl').innerHTML =
-    '<tr>' + cols.map(c => `<th onclick="sortBy('${c}')">${esc(c)}</th>`).join('') + '</tr>' +
-    view.slice(0, 1000).map(r => '<tr>' + cols.map(c => `<td>${esc(r[c])}</td>`).join('') + '</tr>').join('');
+  const view = filtered();
+  $('shown').textContent = view.length.toLocaleString() + ' of ' + rows.length.toLocaleString() + ' rows';
+  $('tbl').innerHTML =
+    '<tr>' + cols.map((c, i) => `<th data-i="${i}">${esc(label(c))}${sortCol === c ? (asc ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr>' +
+    view.map(r => '<tr>' + cols.map(c => `<td>${esc(fmt(r[c]))}</td>`).join('') + '</tr>').join('');
+  $('tbl').querySelectorAll('th').forEach(th => th.onclick = () => {
+    const c = cols[th.dataset.i]; asc = sortCol === c ? !asc : true; sortCol = c; drawTable();
+  });
 }
 
-function sortBy(c) { asc = sortCol === c ? !asc : true; sortCol = c; drawTable(); }
+function downloadCsv() {
+  const view = filtered();
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = [cols.map(c => q(label(c))).join(',')]
+    .concat(view.map(r => cols.map(c => q(fmt(r[c]))).join(','))).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'unassigned_sku_' + currentEmail.replace(/[^a-z0-9]/gi, '_') + '.csv';
+  a.click();
+}
+
+$('go').onclick = search;
+$('email').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+$('filter').oninput = drawTable;
+$('csv').onclick = downloadCsv;
+
+// Supports links like ...?email=someone@spyne.co.in
+const pre = new URLSearchParams(location.search).get('email');
+if (pre) { $('email').value = pre; search(); }
 </script>
 </body>
 </html>
