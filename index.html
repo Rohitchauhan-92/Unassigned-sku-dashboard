@@ -58,7 +58,6 @@
         <button data-n="10">10</button>
         <button data-n="50">50</button>
         <button data-n="100">100</button>
-        <button data-n="500">500</button>
         <button data-n="250">250</button>
         <button data-n="500">500</button>
         <button data-n="1000">1000</button>
@@ -95,8 +94,14 @@ const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const label = c => c.replace(/^\w+\./, '');   // "e.sku_id" -> "sku_id"
 
 // Calls searchSku(email, limit) in Code.gs
-const callApi = (email, limit) => new Promise((resolve, reject) =>
-  google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).searchSku(email, limit));
+const callApi = (email, limit) => new Promise((resolve, reject) => {
+  if (typeof google === 'undefined' || !google.script) {
+    reject(new Error('This page only works when opened from the Apps Script Web App link (.../exec). ' +
+                     'It cannot run as a local file or as a GitHub page.'));
+    return;
+  }
+  google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).searchSku(email, limit);
+});
 
 function showMsg(text, type) { const m = $('msg'); m.className = 'msg ' + type; m.textContent = text; }
 function hideMsg() { $('msg').className = 'msg'; }
